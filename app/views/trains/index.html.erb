@@ -1,0 +1,226 @@
+<h1>Train Search</h1>
+
+<div id="toast-container"></div>
+
+<%= form_with url: search_trains_path, method: :get, id: "train-search-form", local: false do %>
+  <div class="form-group">
+    <label>From:</label>
+    <%= text_field_tag :from, params[:from], placeholder: "Departure station", required: true %>
+    
+
+  </div>
+
+  <div class="form-group">
+    <label>To:</label>
+    <%= text_field_tag :to, params[:to], placeholder: "Arrival station", required: true %>
+  </div>
+
+  <div class="form-group">
+    <label>Date:</label>
+    <%= date_field_tag :date, params[:date] || Date.today %>
+  </div>
+
+  <%= submit_tag "Search", class: "btn" %>
+<% end %>
+
+<div id="loader" class="loader hidden"></div>
+<div id="results-container"></div>
+
+<style>
+  body {
+    font-family: "Inter", sans-serif;
+    background: #f4f6f9;
+    color: #333;
+    padding: 2rem;
+  }
+
+  h1 {
+    text-align: center;
+    color: #1b4d89;
+    margin-bottom: 1.5rem;
+  }
+
+  form {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .form-group label {
+    display: block;
+    font-weight: bold;
+  }
+
+  input[type="text"], input[type="date"] {
+    padding: 0.5rem;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+  }
+
+  .btn {
+    background: #1b4d89;
+    color: white;
+    padding: 0.6rem 1.2rem;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .btn:hover {
+    background: #163b6a;
+  }
+
+  /* Loader Spinner */
+  .loader {
+    border: 6px solid #f3f3f3;
+    border-top: 6px solid #1b4d89;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin: 2rem auto;
+    display: block;
+  }
+
+  .hidden { display: none; }
+
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  /* Results Table */
+  table.results {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  }
+
+  table.results th, table.results td {
+    padding: 1rem;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+  }
+
+  table.results th {
+    background: #1b4d89;
+    color: white;
+  }
+
+  /* Toast Notifications */
+  #toast-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+  }
+
+  .toast {
+    min-width: 250px;
+    margin-bottom: 10px;
+    padding: 1rem;
+    border-radius: 8px;
+    color: #fff;
+    animation: fadeInOut 4s ease forwards;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+  }
+
+  .toast-success { background: #2e7d32; }
+  .toast-error { background: #c62828; }
+
+  @keyframes fadeInOut {
+    0% { opacity: 0; transform: translateX(100%); }
+    10%, 90% { opacity: 1; transform: translateX(0); }
+    100% { opacity: 0; transform: translateX(100%); }
+  }
+</style>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("train-search-form");
+    const resultsContainer = document.getElementById("results-container");
+    const loader = document.getElementById("loader");
+    const toastContainer = document.getElementById("toast-container");
+
+    function showToast(message, type = "success") {
+      const toast = document.createElement("div");
+      toast.className = `toast toast-${type}`;
+      toast.textContent = message;
+      toastContainer.appendChild(toast);
+      setTimeout(() => toast.remove(), 4000);
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      resultsContainer.innerHTML = "";
+      loader.classList.remove("hidden");
+
+      const params = new URLSearchParams(new FormData(form));
+      const url = `${form.action}?${params.toString()}`;
+
+      try {
+        const response = await fetch(url, {
+          headers: { "Accept": "application/json" },
+        });
+
+        if (!response.ok) {
+          throw new Error(`Error ${response.status}`);
+        }
+
+        const data = await response.json();
+        loader.classList.add("hidden");
+
+        if (!data.trips || data.trips.length === 0) {
+          resultsContainer.innerHTML = "<p>No trains found for your search.</p>";
+          showToast("No results found.", "error");
+          return;
+        }
+
+        const rows = data.trips.map(trip => `
+          <tr>
+            <td><strong>${trip.departure_station}</strong><br><small>${new Date(trip.departure_at).toLocaleString()}</small></td>
+            <td><strong>${trip.arrival_station}</strong><br><small>${new Date(trip.arrival_at).toLocaleString()}</small></td>
+            
+
+            <td>${trip.duration_in_minutes} min</td>
+            <td>${trip.changeovers}</td>
+            <td>
+              ${(trip.fares || []).map(f =>
+                `${f.name} - £${(f.price_in_cents / 100).toFixed(2)} ${f.currency}`
+              ).join("<br>")}
+            </td>
+          </tr>
+        `).join("");
+
+        resultsContainer.innerHTML = `
+          <h2>Available Trains</h2>
+          <table class="results">
+            <thead>
+              <tr>
+                <th>Departure</th>
+                <th>Arrival</th>
+                <th>Duration</th>
+                <th>Changeovers</th>
+                <th>Fares</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+
+        showToast("Trains loaded successfully!");
+      } catch (error) {
+        loader.classList.add("hidden");
+        resultsContainer.innerHTML = "";
+        console.error(error);
+        showToast("Something went wrong while searching.", "error");
+      }
+    });
+  });
+</script>

@@ -1,0 +1,34 @@
+<h1>Train Search Results</h1>
+
+<% if @trips.present? %>
+  <table>
+    <thead>
+      <tr>
+        <th>From</th>
+        <th>To</th>
+        <th>Departure</th>
+        <th>Arrival</th>
+        <th>Duration</th>
+        <th>Fares</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @trips.each do |trip| %>
+        <tr>
+          <td><%= trip[:departure_station] %></td>
+          <td><%= trip[:arrival_station] %></td>
+          <td><%= trip[:departure_at] %></td>
+          <td><%= trip[:arrival_at] %></td>
+          <td><%= trip[:duration_in_minutes] %> min</td>
+          <td>
+            <% trip[:fares]&.each do |fare| %>
+              <p><%= fare[:name] %>: <%= fare[:price_in_cents] / 100.0 %> <%= fare[:currency] %> (<%= fare[:comfort_class] %>)</p>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No trips found.</p>
+<% end %>

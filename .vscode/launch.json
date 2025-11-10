@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+
+    {
+      "name": "Debug Rails server",
+      "type": "rdbg",
+      "request": "launch",
+      "cwd": "${workspaceRoot}",
+      "command": "bundle",
+      "script": "exec",
+      "args": ["bin/rails", "server", "-p", "3000"],
+      "useBundler": true
+    }
+  ]
+}
